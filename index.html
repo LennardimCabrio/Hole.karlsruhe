@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Hole.karlsruhe – Die Fächerstadt zum Verschlucken</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2322d3ee'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%230b0f1a'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23f6c431' opacity='0.22'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Hole.karlsruhe 3D Spielfeld"></canvas>
+
+  <!-- Touch floating joystick -->
+  <div id="joystick" class="joystick hidden" aria-hidden="true">
+    <div id="joystick-base" class="joystick-base">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+  </div>
+
+  <!-- Floating popup banners (landmarks, level-ups, PvP swallows) -->
+  <div id="banner-layer" class="banner-layer" aria-live="polite"></div>
+
+  <!-- Respawn countdown overlay (Battle mode) -->
+  <div id="respawn-overlay" class="respawn-overlay hidden" aria-live="assertive">
+    <div class="respawn-card">
+      <div class="respawn-title">VERSCHLUCKT!</div>
+      <div id="respawn-by" class="respawn-sub">Von einem größeren Loch</div>
+      <div id="respawn-timer" class="respawn-count">3</div>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Top Left: Player stats -->
+    <div class="hud-card hud-player">
+      <div class="hud-row">
+        <span id="hud-score" class="hud-score">0</span>
+        <span class="hud-unit">PKT</span>
+      </div>
+      <div class="hud-meta">
+        <span id="hud-level" class="hud-pill">Stufe 1</span>
+        <span id="hud-radius" class="hud-radius">Ø 3,3 m</span>
+      </div>
+      <div class="progress-track" title="Fortschritt zur nächsten Größe">
+        <div id="hud-progress" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Top Center: Timer -->
+    <div class="hud-card hud-timer-card">
+      <div id="hud-timer" class="hud-timer">02:00</div>
+      <div id="hud-mode-badge" class="hud-mode-badge">BATTLE</div>
+    </div>
+
+    <!-- Top Right: Battle Leaderboard OR Solo Progress -->
+    <div id="hud-battle-panel" class="hud-card hud-side-panel">
+      <div class="panel-title">Rangliste</div>
+      <ol id="leaderboard-list" class="leaderboard-list"></ol>
+    </div>
+
+    <div id="hud-solo-panel" class="hud-card hud-side-panel hidden">
+      <div class="panel-title">Karlsruhe Solo</div>
+      <div class="solo-stat-row">
+        <span>Abgeräumt</span>
+        <strong id="solo-percent">0,0%</strong>
+      </div>
+      <div class="progress-track solo-track">
+        <div id="solo-percent-bar" class="progress-fill solo-fill"></div>
+      </div>
+      <div class="solo-stat-row">
+        <span>Wahrzeichen</span>
+        <strong id="solo-landmarks">0/7</strong>
+      </div>
+      <div class="solo-stat-row">
+        <span>Bestscore</span>
+        <strong id="solo-best">0</strong>
+      </div>
+    </div>
+
+    <!-- Bottom hint (desktop fade out after first move) -->
+    <div id="controls-hint" class="controls-hint">
+      Maus / WASD / Pfeiltasten · Finger ziehen auf Touch
+    </div>
+  </div>
+
+  <!-- Start Menu floating over live 3D Karlsruhe flyover -->
+  <div id="start-screen" class="overlay-screen">
+    <div class="menu-card">
+      <div class="brand-badge">FÄCHERSTADT 3D</div>
+      <h1 class="brand-title">Hole.<span>karlsruhe</span></h1>
+      <p class="brand-sub">Verschlucke Straßen, KVV-Trams, die Pyramide und am Ende das Schloss!</p>
+
+      <div class="option-group">
+        <div class="option-label">Spielmodus</div>
+        <div class="segmented" role="group" aria-label="Spielmodus">
+          <button type="button" class="seg-btn active" data-mode="battle">Mit Bots (Battle)</button>
+          <button type="button" class="seg-btn" data-mode="solo">Ohne Bots (Solo)</button>
+        </div>
+      </div>
+
+      <div class="option-group">
+        <div class="option-label">Rundendauer</div>
+        <div class="segmented" role="group" aria-label="Rundendauer">
+          <button type="button" class="seg-btn active" data-duration="120">2 Min</button>
+          <button type="button" class="seg-btn" data-duration="180">3 Min</button>
+        </div>
+      </div>
+
+      <div class="option-group">
+        <div class="option-label">Loch-Farbe</div>
+        <div id="color-swatches" class="color-swatches" role="group" aria-label="Loch-Farbe"></div>
+      </div>
+
+      <button type="button" id="start-btn" class="primary-btn">Start</button>
+
+      <div class="menu-footer-note">
+        <span>Desktop: Maus / WASD</span>
+        <span>·</span>
+        <span>Mobile: Finger ziehen</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Screen -->
+  <div id="end-screen" class="overlay-screen hidden">
+    <div class="menu-card end-card">
+      <div id="end-kicker" class="brand-badge">RUNDE BEENDET</div>
+      <h2 id="end-title" class="end-title">Platz 1!</h2>
+      <div id="end-summary" class="end-summary"></div>
+
+      <!-- Battle final standings -->
+      <div id="end-battle-section" class="end-section">
+        <ol id="end-leaderboard" class="end-leaderboard"></ol>
+      </div>
+
+      <!-- Solo final stats -->
+      <div id="end-solo-section" class="end-section hidden">
+        <div class="solo-end-grid">
+          <div class="solo-end-box">
+            <span class="solo-end-label">Punkte</span>
+            <strong id="end-solo-score">0</strong>
+          </div>
+          <div class="solo-end-box">
+            <span class="solo-end-label">Abgeräumt</span>
+            <strong id="end-solo-percent">0%</strong>
+          </div>
+          <div class="solo-end-box">
+            <span class="solo-end-label">Bestscore</span>
+            <strong id="end-solo-best">0</strong>
+          </div>
+        </div>
+        <div id="end-new-record" class="record-pill hidden">NEUER HIGHSCORE!</div>
+      </div>
+
+      <!-- Landmark Badges -->
+      <div class="end-section">
+        <div class="option-label">Verschluckte Wahrzeichen (<span id="end-landmarks-count">0/7</span>)</div>
+        <div id="end-landmarks-grid" class="landmarks-grid"></div>
+      </div>
+
+      <div class="end-actions">
+        <button type="button" id="restart-btn" class="primary-btn">Nochmal spielen</button>
+        <button type="button" id="menu-btn" class="secondary-btn">Modus wechseln</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
